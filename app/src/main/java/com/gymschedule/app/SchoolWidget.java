@@ -1,0 +1,17 @@
+package com.gymschedule.app;
+
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.Context;
+
+public class SchoolWidget extends AppWidgetProvider {
+    @Override
+    public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
+        Widgets.updateAll(context);
+    }
+
+    @Override
+    public void onEnabled(Context context) {
+        Widgets.updateAll(context);
+    }
+}
