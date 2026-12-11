@@ -11,6 +11,11 @@ public class SchoolWidget extends AppWidgetProvider {
     }
 
     @Override
+    public void onDeleted(Context context, int[] ids) {
+        Store.forgetWidgets(context, ids);
+    }
+
+    @Override
     public void onEnabled(Context context) {
         Widgets.updateAll(context);
     }

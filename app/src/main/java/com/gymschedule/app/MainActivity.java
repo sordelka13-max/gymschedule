@@ -1,98 +1,132 @@
 package com.gymschedule.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
+import android.content.DialogInterface;
+import android.content.Intent;
 import android.graphics.Color;
-import android.graphics.Typeface;
-import android.os.Bundle;
-import android.text.InputType;
+import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 public class MainActivity extends Activity {
-    private EditText gymEt;
-    private EditText schoolEt;
+    private int placedCount;
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    protected void onResume() {
+        super.onResume();
+        Store.ensureInit(this);
         buildUi();
     }
 
-    private int dp(int v) {
-        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
-    }
-
-    private TextView label(String text, int size, int color, boolean bold) {
-        TextView t = new TextView(this);
-        t.setText(text);
-        t.setTextSize(size);
-        t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
-        return t;
-    }
-
-    private Button button(String text, int bg, int fg) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setAllCaps(false);
-        b.setBackgroundColor(bg);
-        b.setTextColor(fg);
-        return b;
-    }
-
-    private EditText editor(String value) {
-        EditText e = new EditText(this);
-        e.setText(value);
-        e.setTextColor(Color.WHITE);
-        e.setBackgroundColor(0xFF2B2C33);
-        e.setTypeface(Typeface.MONOSPACE);
-        e.setTextSize(13);
-        e.setMinLines(8);
-        e.setGravity(Gravity.TOP | Gravity.START);
-        e.setPadding(dp(10), dp(10), dp(10), dp(10));
-        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        e.setHorizontallyScrolling(false);
-        return e;
-    }
-
-    private LinearLayout.LayoutParams lp(int top) {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        p.topMargin = dp(top);
-        return p;
-    }
-
     private void buildUi() {
-        int white = Color.WHITE;
-        int dim = 0xFFA0A3AE;
-
         ScrollView sv = new ScrollView(this);
         sv.setFillViewport(true);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(36), dp(16), dp(28));
+        root.setPadding(Ui.dp(this, 16), Ui.dp(this, 36), Ui.dp(this, 16), Ui.dp(this, 28));
         sv.addView(root);
 
-        root.addView(label("💪 Gym Schedule", 26, white, true));
-        root.addView(label("Как добавить виджет: удерживайте пустое место на рабочем столе → «Виджеты» → "
-                + "«Gym Schedule» → «Зал: тренировки» или «Расписание уроков».", 13, dim, false), lp(6));
+        root.addView(Ui.label(this, "💪 Gym Schedule", 26, Ui.WHITE, true));
+        root.addView(Ui.label(this, "Создавайте расписания, добавляйте виджеты и настраивайте каждый из них отдельно.",
+                13, Ui.DIM, false), Ui.lp(this, 6));
 
-        // оформление
-        root.addView(label("Оформление", 16, white, true), lp(22));
+        // ---------- расписания ----------
+        root.addView(Ui.label(this, "Расписания", 18, Ui.WHITE, true), Ui.lp(this, 22));
+        for (final Store.Schedule s : Store.all(this)) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackgroundColor(Ui.CARD);
+            row.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
+
+            LinearLayout info = new LinearLayout(this);
+            info.setOrientation(LinearLayout.VERTICAL);
+            info.addView(Ui.label(this, s.name, 15, Ui.WHITE, true));
+            info.addView(Ui.label(this, Store.TYPE_GYM.equals(s.type) ? "Зал" : "Школа / уроки", 12, Ui.DIM, false));
+            row.addView(info, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+
+            Button edit = Ui.smallButton(this, "Править", 0xFF3A4C70, Ui.WHITE);
+            Button del = Ui.smallButton(this, "Удалить", 0xFF4A2B2B, Ui.WHITE);
+            row.addView(edit);
+            row.addView(del);
+            root.addView(row, Ui.lp(this, 8));
+
+            edit.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    startActivity(new Intent(MainActivity.this, EditScheduleActivity.class).putExtra("id", s.id));
+                }
+            });
+            del.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Удалить «" + s.name + "»?")
+                            .setPositiveButton("Удалить", new DialogInterface.OnClickListener() {
+                                public void onClick(DialogInterface d, int which) {
+                                    Store.delete(MainActivity.this, s.id);
+                                    Widgets.updateAll(MainActivity.this);
+                                    buildUi();
+                                }
+                            })
+                            .setNegativeButton("Отмена", null)
+                            .show();
+                }
+            });
+        }
+
+        Button newGym = Ui.button(this, "+ Новое расписание зала", AppTheme.ACCENTS[0], Color.BLACK);
+        Button newSchool = Ui.button(this, "+ Новое расписание уроков", AppTheme.ACCENTS[1], Color.BLACK);
+        root.addView(newGym, Ui.lp(this, 12));
+        root.addView(newSchool, Ui.lp(this, 4));
+        newGym.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, EditScheduleActivity.class)
+                        .putExtra("new_type", Store.TYPE_GYM));
+            }
+        });
+        newSchool.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, EditScheduleActivity.class)
+                        .putExtra("new_type", Store.TYPE_SCHOOL));
+            }
+        });
+
+        // ---------- новые виджеты ----------
+        root.addView(Ui.label(this, "Добавить виджет", 18, Ui.WHITE, true), Ui.lp(this, 28));
+        root.addView(Ui.label(this, "Телефон попросит подтвердить добавление на рабочий стол, затем откроется настройка виджета.",
+                12, Ui.DIM, false), Ui.lp(this, 4));
+        addPinButton(root, "Виджет «Зал: тренировки»", GymWidget.class);
+        addPinButton(root, "Виджет «Расписание уроков»", SchoolWidget.class);
+        addPinButton(root, "Виджет «Урок (компакт)»", LessonWidget.class);
+
+        // ---------- уже на рабочем столе ----------
+        root.addView(Ui.label(this, "Виджеты на рабочем столе", 18, Ui.WHITE, true), Ui.lp(this, 28));
+        placedCount = 0;
+        AppWidgetManager am = AppWidgetManager.getInstance(this);
+        addPlaced(root, am, GymWidget.class, "Зал", Store.TYPE_GYM);
+        addPlaced(root, am, SchoolWidget.class, "Расписание", Store.TYPE_SCHOOL);
+        addPlaced(root, am, LessonWidget.class, "Урок", Store.TYPE_SCHOOL);
+        if (placedCount == 0) {
+            root.addView(Ui.label(this, "Пока нет ни одного виджета.", 13, Ui.DIM, false), Ui.lp(this, 6));
+        }
+
+        // ---------- оформление по умолчанию ----------
+        root.addView(Ui.label(this, "Оформление по умолчанию", 18, Ui.WHITE, true), Ui.lp(this, 28));
+        root.addView(Ui.label(this, "Применяется к виджетам, у которых выбрано «как в приложении».", 12, Ui.DIM, false), Ui.lp(this, 4));
         LinearLayout themeRow = new LinearLayout(this);
         themeRow.setOrientation(LinearLayout.HORIZONTAL);
-        Button dark = button("Тёмная", 0xFF3A4C70, white);
-        Button light = button("Светлая", 0xFFE5E5EA, Color.BLACK);
+        Button dark = Ui.button(this, "Тёмная", 0xFF3A4C70, Ui.WHITE);
+        Button light = Ui.button(this, "Светлая", 0xFFE5E5EA, Color.BLACK);
         themeRow.addView(dark, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         themeRow.addView(light, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        root.addView(themeRow, lp(8));
+        root.addView(themeRow, Ui.lp(this, 8));
         dark.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 setDark(true);
@@ -104,15 +138,14 @@ public class MainActivity extends Activity {
             }
         });
 
-        root.addView(label("Цвет акцента", 13, dim, false), lp(12));
         LinearLayout colorRow = new LinearLayout(this);
         colorRow.setOrientation(LinearLayout.HORIZONTAL);
         for (int i = 0; i < AppTheme.ACCENTS.length; i++) {
             final int idx = i;
             Button c = new Button(this);
             c.setBackgroundColor(AppTheme.ACCENTS[i]);
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(40), 1);
-            p.rightMargin = dp(4);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, Ui.dp(this, 40), 1);
+            p.rightMargin = Ui.dp(this, 4);
             colorRow.addView(c, p);
             c.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -122,44 +155,59 @@ public class MainActivity extends Activity {
                 }
             });
         }
-        root.addView(colorRow, lp(6));
-
-        // зал
-        root.addView(label("🏋️ Зал", 16, white, true), lp(24));
-        root.addView(label("ДЕНЬ | Название · Подгруппа | эмодзи, ниже по строке упражнения", 12, dim, false), lp(2));
-        gymEt = editor(Store.gym(this));
-        root.addView(gymEt, lp(8));
-
-        // школа
-        root.addView(label("📚 Школа", 16, white, true), lp(24));
-        root.addView(label("Строка с днём (ПН, ВТ...), ниже уроки: 09:00-09:40 Предмет", 12, dim, false), lp(2));
-        schoolEt = editor(Store.school(this));
-        root.addView(schoolEt, lp(8));
-
-        Button save = button("Сохранить и обновить виджеты", AppTheme.ACCENTS[0], Color.BLACK);
-        root.addView(save, lp(20));
-        save.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                Store.p(MainActivity.this).edit()
-                        .putString("gym", gymEt.getText().toString())
-                        .putString("school", schoolEt.getText().toString())
-                        .apply();
-                Widgets.updateAll(MainActivity.this);
-                Toast.makeText(MainActivity.this, "Сохранено", Toast.LENGTH_SHORT).show();
-            }
-        });
-
-        Button reset = button("Сбросить к примеру", 0xFF2B2C33, white);
-        root.addView(reset, lp(8));
-        reset.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                gymEt.setText(Store.DEFAULT_GYM);
-                schoolEt.setText(Store.DEFAULT_SCHOOL);
-                Toast.makeText(MainActivity.this, "Нажмите «Сохранить»", Toast.LENGTH_SHORT).show();
-            }
-        });
+        root.addView(colorRow, Ui.lp(this, 10));
 
         setContentView(sv);
+    }
+
+    private void addPinButton(LinearLayout root, String text, final Class<?> cls) {
+        Button b = Ui.button(this, text, 0xFF2B2C33, Ui.WHITE);
+        root.addView(b, Ui.lp(this, 8));
+        b.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                pin(cls);
+            }
+        });
+    }
+
+    private void pin(Class<?> cls) {
+        try {
+            AppWidgetManager am = AppWidgetManager.getInstance(this);
+            if (Build.VERSION.SDK_INT >= 26 && am.isRequestPinAppWidgetSupported()) {
+                am.requestPinAppWidget(new ComponentName(this, cls), null, null);
+                return;
+            }
+        } catch (Exception ignored) {
+        }
+        Toast.makeText(this, "Лаунчер не умеет добавлять сам. Удерживайте пустое место на рабочем столе → «Виджеты» → Gym Schedule.",
+                Toast.LENGTH_LONG).show();
+    }
+
+    private void addPlaced(LinearLayout root, AppWidgetManager am, Class<?> cls, String kind, String type) {
+        for (final int id : am.getAppWidgetIds(new ComponentName(this, cls))) {
+            placedCount++;
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackgroundColor(Ui.CARD);
+            row.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
+
+            LinearLayout info = new LinearLayout(this);
+            info.setOrientation(LinearLayout.VERTICAL);
+            info.addView(Ui.label(this, kind, 15, Ui.WHITE, true));
+            info.addView(Ui.label(this, "Расписание: " + Store.nameFor(this, id, type), 12, Ui.DIM, false));
+            row.addView(info, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+
+            Button cfg = Ui.smallButton(this, "Настроить", 0xFF3A4C70, Ui.WHITE);
+            row.addView(cfg);
+            root.addView(row, Ui.lp(this, 8));
+            cfg.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    startActivity(new Intent(MainActivity.this, WidgetConfigActivity.class)
+                            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id));
+                }
+            });
+        }
     }
 
     private void setDark(boolean dark) {

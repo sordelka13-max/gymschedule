@@ -7,4 +7,6 @@
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/gym_widget"
     android:resizeMode="horizontal|vertical"
+    android:configure="com.gymschedule.app.WidgetConfigActivity"
+    android:widgetFeatures="reconfigurable"
     android:widgetCategory="home_screen" />

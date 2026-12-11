@@ -24,6 +24,8 @@ final class Model {
         int start = -1;
         int end = -1;
         String name;
+        String shortName;
+        String room;
     }
 
     static int dowOf(String s) {
@@ -67,6 +69,27 @@ final class Model {
         return m;
     }
 
+    static final Pattern ROOM = Pattern.compile("^(.*?)\\s*\\(([^()]{1,6})\\)$");
+
+    // формат: Название | Короткое название | Кабинет   (всё после названия необязательно)
+    // кабинет можно писать и в скобках: Литература (4)
+    static void fillNames(Lesson l, String text) {
+        String[] p = text.split("\\|");
+        String n = p[0].trim();
+        String sh = p.length > 1 ? p[1].trim() : "";
+        String room = p.length > 2 ? p[2].trim() : "";
+        if (room.isEmpty()) {
+            Matcher m = ROOM.matcher(n);
+            if (m.matches()) {
+                n = m.group(1).trim();
+                room = m.group(2).trim();
+            }
+        }
+        l.name = n;
+        l.shortName = sh.isEmpty() ? n : sh;
+        l.room = room;
+    }
+
     static final Pattern LESSON = Pattern.compile(
             "^(\\d{1,2})[:.](\\d{2})\\s*[-–—]\\s*(\\d{1,2})[:.](\\d{2})\\s+(.+)$");
 
@@ -89,9 +112,9 @@ final class Model {
             if (mt.matches()) {
                 l.start = Integer.parseInt(mt.group(1)) * 60 + Integer.parseInt(mt.group(2));
                 l.end = Integer.parseInt(mt.group(3)) * 60 + Integer.parseInt(mt.group(4));
-                l.name = mt.group(5).trim();
+                fillNames(l, mt.group(5).trim());
             } else {
-                l.name = line;
+                fillNames(l, line);
             }
             cur.add(l);
         }

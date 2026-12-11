@@ -13,10 +13,21 @@ final class AppTheme {
     int bg, hl, main, dim, accent;
 
     static AppTheme load(Context c) {
+        return load(c, -1);
+    }
+
+    static AppTheme load(Context c, int wid) {
         SharedPreferences p = Store.p(c);
         AppTheme t = new AppTheme();
         t.dark = p.getBoolean("dark", true);
         int a = p.getInt("accent", 0);
+        if (wid >= 0) {
+            int dm = p.getInt("w" + wid + "_dark", 0);
+            if (dm == 1) t.dark = true;
+            else if (dm == 2) t.dark = false;
+            int wa = p.getInt("w" + wid + "_accent", -1);
+            if (wa >= 0) a = wa;
+        }
         if (a < 0 || a >= ACCENTS.length) a = 0;
         t.accent = ACCENTS[a];
         if (t.dark) {
