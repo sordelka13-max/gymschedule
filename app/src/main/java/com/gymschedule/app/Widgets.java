@@ -110,8 +110,8 @@ final class Widgets {
             }
         }
 
-        setText(rv, R.id.g_fl, Store.nameFor(ctx, wid, Store.TYPE_GYM).toUpperCase(), th.dim);
-        setText(rv, R.id.g_fr, "TRAINING SCHEDULE", th.dim);
+        setText(rv, R.id.g_fl, "◆ STAY CONSISTENT", th.accent);
+        setText(rv, R.id.g_fr, "MY GYM", th.dim);
 
         for (int id : G_ROWS) rv.setViewVisibility(id, View.GONE);
         for (int id : G_W) rv.setViewVisibility(id, View.GONE);
@@ -133,7 +133,7 @@ final class Widgets {
         setText(rv, R.id.g_count_label, best == 0 ? "ТРЕНИРОВОЧНЫЙ ДЕНЬ" : "ДО ТРЕНИРОВКИ", th.dim);
         setText(rv, R.id.g_sub, next.subtitle, th.main);
 
-        setText(rv, R.id.g_list_label, "УПРАЖНЕНИЯ · " + next.ex.size(), th.dim);
+        setText(rv, R.id.g_list_label, "TRAINING LIST  /  " + next.ex.size() + " EXERCISES", th.accent);
         int total = next.ex.size();
         int shown = Math.min(total, G_ROWS.length);
         for (int i = 0; i < shown; i++) {
@@ -152,7 +152,7 @@ final class Widgets {
             rv.setViewVisibility(G_ROWS[i], View.VISIBLE);
         }
 
-        setText(rv, R.id.g_week_label, "ГРАФИК НЕДЕЛИ", th.dim);
+        setText(rv, R.id.g_week_label, "МОЙ ГРАФИК", th.accent);
         int k = 0;
         for (int d : ORDER) {
             Model.Workout x = map.get(d);

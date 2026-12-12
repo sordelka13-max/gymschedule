@@ -19,6 +19,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".CodeWidgetActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+
         <activity
             android:name=".EditScheduleActivity"
             android:exported="false"
