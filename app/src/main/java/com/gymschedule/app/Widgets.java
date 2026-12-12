@@ -29,9 +29,6 @@ final class Widgets {
     static final int[] ORDER = {1, 2, 3, 4, 5, 6, 0}; // пн ... вс
 
     static final int[] G_ROWS = {R.id.g_r0, R.id.g_r1, R.id.g_r2, R.id.g_r3, R.id.g_r4, R.id.g_r5, R.id.g_r6, R.id.g_r7};
-    static final int[] G_W = {R.id.g_w0, R.id.g_w1, R.id.g_w2, R.id.g_w3, R.id.g_w4, R.id.g_w5, R.id.g_w6};
-    static final int[] G_WL = {R.id.g_wl0, R.id.g_wl1, R.id.g_wl2, R.id.g_wl3, R.id.g_wl4, R.id.g_wl5, R.id.g_wl6};
-    static final int[] G_WR = {R.id.g_wr0, R.id.g_wr1, R.id.g_wr2, R.id.g_wr3, R.id.g_wr4, R.id.g_wr5, R.id.g_wr6};
     static final int[] S_R = {R.id.s_r0, R.id.s_r1, R.id.s_r2, R.id.s_r3, R.id.s_r4, R.id.s_r5, R.id.s_r6, R.id.s_r7, R.id.s_r8};
     static final int[] S_N = {R.id.s_n0, R.id.s_n1, R.id.s_n2, R.id.s_n3, R.id.s_n4, R.id.s_n5, R.id.s_n6, R.id.s_n7, R.id.s_n8};
     static final int[] S_T = {R.id.s_t0, R.id.s_t1, R.id.s_t2, R.id.s_t3, R.id.s_t4, R.id.s_t5, R.id.s_t6, R.id.s_t7, R.id.s_t8};
@@ -50,6 +47,9 @@ final class Widgets {
             }
             for (int id : am.getAppWidgetIds(new ComponentName(ctx, LessonWidget.class))) {
                 am.updateAppWidget(id, buildLesson(ctx, id));
+            }
+            for (int id : am.getAppWidgetIds(new ComponentName(ctx, CustomWidget.class))) {
+                am.updateAppWidget(id, CustomWidget.build(ctx, id));
             }
             scheduleNext(ctx);
         } catch (Exception ignored) {
@@ -90,89 +90,7 @@ final class Widgets {
     }
 
     static RemoteViews buildGym(Context ctx, int wid) {
-        RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.gym_widget);
-        AppTheme th = AppTheme.load(ctx, wid);
-        rv.setInt(R.id.g_root, "setBackgroundResource", th.bg);
-        rv.setOnClickPendingIntent(R.id.g_root, openApp(ctx, 10));
-
-        Calendar now = Calendar.getInstance();
-        int today = now.get(Calendar.DAY_OF_WEEK) - 1;
-        int hour = now.get(Calendar.HOUR_OF_DAY);
-
-        Map<Integer, Model.Workout> map = Model.parseGym(Store.textFor(ctx, wid, Store.TYPE_GYM));
-        Model.Workout next = null;
-        int best = 99;
-        for (Model.Workout x : map.values()) {
-            int n = untilDay(x.dow, today, hour);
-            if (n < best) {
-                best = n;
-                next = x;
-            }
-        }
-
-        setText(rv, R.id.g_fl, "◆ STAY CONSISTENT", th.accent);
-        setText(rv, R.id.g_fr, "MY GYM", th.dim);
-
-        for (int id : G_ROWS) rv.setViewVisibility(id, View.GONE);
-        for (int id : G_W) rv.setViewVisibility(id, View.GONE);
-
-        if (next == null) {
-            setText(rv, R.id.g_title, "💪 Тренировки", th.main);
-            setText(rv, R.id.g_day, "", th.dim);
-            setText(rv, R.id.g_count, "—", th.accent);
-            setText(rv, R.id.g_count_label, "НЕТ ТРЕНИРОВОК", th.dim);
-            setText(rv, R.id.g_sub, "Добавьте их в приложении", th.main);
-            setText(rv, R.id.g_list_label, "", th.dim);
-            setText(rv, R.id.g_week_label, "", th.dim);
-            return rv;
-        }
-
-        setText(rv, R.id.g_title, next.emoji + " " + next.title, th.main);
-        setText(rv, R.id.g_day, Model.FULL[next.dow], th.dim);
-        setText(rv, R.id.g_count, best == 0 ? "Сегодня!" : best + " " + dayWord(best), th.accent);
-        setText(rv, R.id.g_count_label, best == 0 ? "ТРЕНИРОВОЧНЫЙ ДЕНЬ" : "ДО ТРЕНИРОВКИ", th.dim);
-        setText(rv, R.id.g_sub, next.subtitle, th.main);
-
-        setText(rv, R.id.g_list_label, "TRAINING LIST  /  " + next.ex.size() + " EXERCISES", th.accent);
-        int total = next.ex.size();
-        int shown = Math.min(total, G_ROWS.length);
-        for (int i = 0; i < shown; i++) {
-            CharSequence t;
-            if (i == shown - 1 && total > shown) {
-                t = "… ещё " + (total - shown + 1);
-                rv.setTextViewText(G_ROWS[i], t);
-                rv.setTextColor(G_ROWS[i], th.dim);
-            } else {
-                String num = String.format(Locale.US, "%02d", i + 1);
-                SpannableStringBuilder sb = new SpannableStringBuilder(num + "   " + next.ex.get(i));
-                sb.setSpan(new ForegroundColorSpan(th.dim), 0, num.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                sb.setSpan(new ForegroundColorSpan(th.main), num.length(), sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                rv.setTextViewText(G_ROWS[i], sb);
-            }
-            rv.setViewVisibility(G_ROWS[i], View.VISIBLE);
-        }
-
-        setText(rv, R.id.g_week_label, "МОЙ ГРАФИК", th.accent);
-        int k = 0;
-        for (int d : ORDER) {
-            Model.Workout x = map.get(d);
-            if (x == null || k >= G_W.length) continue;
-            boolean isNext = x == next;
-            int n = untilDay(d, today, hour);
-
-            String head = (isNext ? "●  " : "○  ") + Model.SHORT[d];
-            String tail = "   " + x.emoji + " " + x.subtitle;
-            SpannableStringBuilder sb = new SpannableStringBuilder(head + tail);
-            sb.setSpan(new ForegroundColorSpan(isNext ? th.accent : th.dim), 0, head.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            sb.setSpan(new ForegroundColorSpan(th.main), head.length(), sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-
-            rv.setViewVisibility(G_W[k], View.VISIBLE);
-            rv.setInt(G_W[k], "setBackgroundResource", isNext ? th.hl : 0);
-            rv.setTextViewText(G_WL[k], sb);
-            setText(rv, G_WR[k], n == 0 ? "сегодня" : "через " + n + " " + dayWord(n), isNext ? th.accent : th.dim);
-            k++;
-        }
-        return rv;
+        return GymRender.build(ctx, wid);
     }
 
     // ---------- школа ----------
@@ -471,9 +389,9 @@ final class Widgets {
             AppWidgetManager awm = AppWidgetManager.getInstance(ctx);
             boolean frequent = false;
 
-            Class<?>[] classes = {SchoolWidget.class, LessonWidget.class};
+            Class<?>[] classes = {SchoolWidget.class, LessonWidget.class, CustomWidget.class};
             for (Class<?> cls : classes) {
-                boolean isLesson = cls == LessonWidget.class;
+                boolean isLesson = cls == LessonWidget.class || cls == CustomWidget.class;
                 for (int id : awm.getAppWidgetIds(new ComponentName(ctx, cls))) {
                     List<Model.Lesson> l = Model.parseSchool(Store.textFor(ctx, id, Store.TYPE_SCHOOL)).get(today);
                     if (l == null || l.isEmpty()) continue;

@@ -19,8 +19,6 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".CodeWidgetActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-
         <activity
             android:name=".EditScheduleActivity"
             android:exported="false"
@@ -33,6 +31,11 @@
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".TemplateEditActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <receiver
             android:name=".GymWidget"
@@ -74,6 +77,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/lesson_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".CustomWidget"
+            android:exported="true"
+            android:label="Свой виджет (код)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/custom_widget_info" />
         </receiver>
 
     </application>

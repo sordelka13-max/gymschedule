@@ -185,8 +185,149 @@ final class Store {
     static void forgetWidgets(Context c, int[] ids) {
         SharedPreferences.Editor e = p(c).edit();
         for (int id : ids) {
-            e.remove("w" + id + "_sched").remove("w" + id + "_dark").remove("w" + id + "_accent");
+            e.remove("w" + id + "_sched").remove("w" + id + "_dark").remove("w" + id + "_accent")
+                    .remove("w" + id + "_tpl").remove("w" + id + "_sel");
+            for (int d = 0; d < 7; d++) e.remove("w" + id + "_dn" + d);
         }
         e.apply();
+    }
+
+    // ---------- отметки упражнений (по неделям) ----------
+    static int weekKey() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        return c.get(java.util.Calendar.YEAR) * 100 + c.get(java.util.Calendar.WEEK_OF_YEAR);
+    }
+
+    static int todayKey() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        return c.get(java.util.Calendar.YEAR) * 10000 + (c.get(java.util.Calendar.MONTH) + 1) * 100
+                + c.get(java.util.Calendar.DAY_OF_MONTH);
+    }
+
+    static int doneMask(Context c, int wid, int dow) {
+        String v = p(c).getString("w" + wid + "_dn" + dow, null);
+        if (v == null) return 0;
+        try {
+            String[] a = v.split(":");
+            if (Integer.parseInt(a[0]) != weekKey()) return 0;
+            return Integer.parseInt(a[1]);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    static void setDoneMask(Context c, int wid, int dow, int mask) {
+        p(c).edit().putString("w" + wid + "_dn" + dow, weekKey() + ":" + mask).apply();
+    }
+
+    static void toggleDone(Context c, int wid, int dow, int idx) {
+        setDoneMask(c, wid, dow, doneMask(c, wid, dow) ^ (1 << idx));
+    }
+
+    // выбранный в виджете день (действует до конца суток)
+    static int getSel(Context c, int wid) {
+        String v = p(c).getString("w" + wid + "_sel", null);
+        if (v == null) return -1;
+        try {
+            String[] a = v.split(":");
+            if (Integer.parseInt(a[0]) != todayKey()) return -1;
+            return Integer.parseInt(a[1]);
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    static void setSel(Context c, int wid, int dow) {
+        p(c).edit().putString("w" + wid + "_sel", todayKey() + ":" + dow).apply();
+    }
+
+    // ---------- шаблоны виджетов (код) ----------
+    static class Template {
+        String id;
+        String name;
+        String code;
+    }
+
+    static synchronized void ensureTemplates(Context c) {
+        SharedPreferences sp = p(c);
+        if (sp.getBoolean("tpl_init", false)) return;
+        sp.edit()
+                .putString("tids", "1,2")
+                .putInt("tnext", 3)
+                .putString("t1_name", "Пример: зал").putString("t1_code", Examples.GYM)
+                .putString("t2_name", "Пример: уроки").putString("t2_code", Examples.SCHOOL)
+                .putBoolean("tpl_init", true)
+                .apply();
+    }
+
+    static Template getTemplate(Context c, String id) {
+        SharedPreferences sp = p(c);
+        String code = sp.getString("t" + id + "_code", null);
+        if (code == null) return null;
+        Template t = new Template();
+        t.id = id;
+        t.name = sp.getString("t" + id + "_name", "Шаблон");
+        t.code = code;
+        return t;
+    }
+
+    static List<Template> templates(Context c) {
+        ensureTemplates(c);
+        List<Template> out = new ArrayList<>();
+        String ids = p(c).getString("tids", "");
+        if (ids.isEmpty()) return out;
+        for (String id : ids.split(",")) {
+            if (id.isEmpty()) continue;
+            Template t = getTemplate(c, id);
+            if (t != null) out.add(t);
+        }
+        return out;
+    }
+
+    static Template createTemplate(Context c, String name, String code) {
+        ensureTemplates(c);
+        SharedPreferences sp = p(c);
+        int n = sp.getInt("tnext", 3);
+        String id = String.valueOf(n);
+        String ids = sp.getString("tids", "");
+        ids = ids.isEmpty() ? id : ids + "," + id;
+        sp.edit().putInt("tnext", n + 1).putString("tids", ids)
+                .putString("t" + id + "_name", name).putString("t" + id + "_code", code).apply();
+        return getTemplate(c, id);
+    }
+
+    static void saveTemplate(Context c, Template t) {
+        p(c).edit().putString("t" + t.id + "_name", t.name).putString("t" + t.id + "_code", t.code).apply();
+    }
+
+    static void deleteTemplate(Context c, String id) {
+        SharedPreferences sp = p(c);
+        StringBuilder sb = new StringBuilder();
+        for (String x : sp.getString("tids", "").split(",")) {
+            if (x.isEmpty() || x.equals(id)) continue;
+            if (sb.length() > 0) sb.append(',');
+            sb.append(x);
+        }
+        sp.edit().putString("tids", sb.toString()).remove("t" + id + "_name").remove("t" + id + "_code").apply();
+    }
+
+    static Template templateFor(Context c, int wid) {
+        ensureTemplates(c);
+        String tid = p(c).getString("w" + wid + "_tpl", null);
+        if (tid != null) {
+            Template t = getTemplate(c, tid);
+            if (t != null) return t;
+        }
+        List<Template> all = templates(c);
+        return all.isEmpty() ? null : all.get(0);
+    }
+
+    static void setTemplate(Context c, int wid, String tid) {
+        if (tid != null) p(c).edit().putString("w" + wid + "_tpl", tid).apply();
+    }
+
+    static String templateNameFor(Context c, int wid) {
+        Template t = templateFor(c, wid);
+        return t == null ? "—" : t.name;
     }
 }

@@ -19,6 +19,8 @@ public class WidgetConfigActivity extends Activity {
     private int wid = AppWidgetManager.INVALID_APPWIDGET_ID;
     private String type = Store.TYPE_SCHOOL;
     private String chosenSched;
+    private String chosenTpl;
+    private boolean custom;
     private int darkMode;
     private int accent;
     private Button[] accentButtons;
@@ -40,11 +42,18 @@ public class WidgetConfigActivity extends Activity {
         try {
             AppWidgetProviderInfo info = AppWidgetManager.getInstance(this).getAppWidgetInfo(wid);
             if (info != null && info.provider.getClassName().endsWith("GymWidget")) type = Store.TYPE_GYM;
+            if (info != null && info.provider.getClassName().endsWith("CustomWidget")) custom = true;
         } catch (Exception ignored) {
         }
 
-        Store.Schedule cur = Store.scheduleFor(this, wid, type);
-        chosenSched = cur == null ? null : cur.id;
+        if (custom) {
+            Store.Template ct = Store.templateFor(this, wid);
+            chosenTpl = ct == null ? null : ct.id;
+            chosenSched = Store.p(this).getString("w" + wid + "_sched", null);
+        } else {
+            Store.Schedule cur = Store.scheduleFor(this, wid, type);
+            chosenSched = cur == null ? null : cur.id;
+        }
         darkMode = Store.p(this).getInt("w" + wid + "_dark", 0);
         accent = Store.p(this).getInt("w" + wid + "_accent", -1);
         buildUi();
@@ -60,16 +69,37 @@ public class WidgetConfigActivity extends Activity {
 
         root.addView(Ui.label(this, "Настройка виджета", 22, Ui.WHITE, true));
 
+        if (custom) {
+            root.addView(Ui.label(this, "Шаблон (код)", 14, Ui.WHITE, true), Ui.lp(this, 20));
+            RadioGroup tg0 = new RadioGroup(this);
+            for (Store.Template t : Store.templates(this)) {
+                RadioButton rb = new RadioButton(this);
+                rb.setId(View.generateViewId());
+                rb.setText(t.name);
+                rb.setTextColor(Ui.WHITE);
+                rb.setTag(t.id);
+                tg0.addView(rb);
+                if (t.id.equals(chosenTpl)) rb.setChecked(true);
+            }
+            root.addView(tg0, Ui.lp(this, 6));
+            tg0.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+                public void onCheckedChanged(RadioGroup g, int checkedId) {
+                    View v = g.findViewById(checkedId);
+                    if (v != null && v.getTag() != null) chosenTpl = (String) v.getTag();
+                }
+            });
+        }
+
         // расписание
         root.addView(Ui.label(this, "Какое расписание показывать", 14, Ui.WHITE, true), Ui.lp(this, 20));
         List<Store.Schedule> all = Store.all(this);
         RadioGroup rg = new RadioGroup(this);
         int count = 0;
         for (Store.Schedule s : all) {
-            if (!s.type.equals(type)) continue;
+            if (!custom && !s.type.equals(type)) continue;
             RadioButton rb = new RadioButton(this);
             rb.setId(View.generateViewId());
-            rb.setText(s.name);
+            rb.setText(custom ? s.name + (Store.TYPE_GYM.equals(s.type) ? "  (зал)" : "  (уроки)") : s.name);
             rb.setTextColor(Ui.WHITE);
             rb.setTag(s.id);
             rg.addView(rb);
@@ -146,6 +176,7 @@ public class WidgetConfigActivity extends Activity {
         done.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 Store.saveWidget(WidgetConfigActivity.this, wid, chosenSched, darkMode, accent);
+                if (custom) Store.setTemplate(WidgetConfigActivity.this, wid, chosenTpl);
                 Widgets.updateAll(WidgetConfigActivity.this);
                 Intent r = new Intent();
                 r.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, wid);

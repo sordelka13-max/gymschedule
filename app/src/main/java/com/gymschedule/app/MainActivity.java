@@ -98,6 +98,56 @@ public class MainActivity extends Activity {
             }
         });
 
+        // ---------- шаблоны виджетов (код) ----------
+        root.addView(Ui.label(this, "Свои виджеты (код)", 18, Ui.WHITE, true), Ui.lp(this, 28));
+        root.addView(Ui.label(this, "Вставляйте код шаблона, смотрите предпросмотр и создавайте любые виджеты. Справка и примеры внутри редактора.",
+                12, Ui.DIM, false), Ui.lp(this, 4));
+        for (final Store.Template t : Store.templates(this)) {
+            LinearLayout trow = new LinearLayout(this);
+            trow.setOrientation(LinearLayout.HORIZONTAL);
+            trow.setGravity(Gravity.CENTER_VERTICAL);
+            trow.setBackgroundColor(Ui.CARD);
+            trow.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
+            LinearLayout tinfo = new LinearLayout(this);
+            tinfo.setOrientation(LinearLayout.VERTICAL);
+            tinfo.addView(Ui.label(this, t.name, 15, Ui.WHITE, true));
+            tinfo.addView(Ui.label(this, "Шаблон · " + (Store.TYPE_SCHOOL.equals(ScriptEngine.dataType(t.code)) ? "данные уроков" : "данные зала"),
+                    12, Ui.DIM, false));
+            trow.addView(tinfo, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+            Button tedit = Ui.smallButton(this, "Править", 0xFF3A4C70, Ui.WHITE);
+            Button tdel = Ui.smallButton(this, "Удалить", 0xFF4A2B2B, Ui.WHITE);
+            trow.addView(tedit);
+            trow.addView(tdel);
+            root.addView(trow, Ui.lp(this, 8));
+            tedit.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    startActivity(new Intent(MainActivity.this, TemplateEditActivity.class).putExtra("id", t.id));
+                }
+            });
+            tdel.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Удалить шаблон «" + t.name + "»?")
+                            .setPositiveButton("Удалить", new DialogInterface.OnClickListener() {
+                                public void onClick(DialogInterface d, int which) {
+                                    Store.deleteTemplate(MainActivity.this, t.id);
+                                    Widgets.updateAll(MainActivity.this);
+                                    buildUi();
+                                }
+                            })
+                            .setNegativeButton("Отмена", null)
+                            .show();
+                }
+            });
+        }
+        Button newTpl = Ui.button(this, "+ Новый шаблон (код)", AppTheme.ACCENTS[5], Color.BLACK);
+        root.addView(newTpl, Ui.lp(this, 12));
+        newTpl.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, TemplateEditActivity.class));
+            }
+        });
+
         // ---------- новые виджеты ----------
         root.addView(Ui.label(this, "Добавить виджет", 18, Ui.WHITE, true), Ui.lp(this, 28));
         root.addView(Ui.label(this, "Телефон попросит подтвердить добавление на рабочий стол, затем откроется настройка виджета.",
@@ -105,42 +155,7 @@ public class MainActivity extends Activity {
         addPinButton(root, "Виджет «Зал: тренировки»", GymWidget.class);
         addPinButton(root, "Виджет «Расписание уроков»", SchoolWidget.class);
         addPinButton(root, "Виджет «Урок (компакт)»", LessonWidget.class);
-
-        // ---------- собственные HTML-макеты ----------
-        root.addView(Ui.label(this, "Мои кодовые макеты", 18, Ui.WHITE, true), Ui.lp(this, 24));
-        root.addView(Ui.label(this, "Создавай и редактируй свои макеты на HTML, CSS и JavaScript. Предпросмотр работает внутри приложения.", 12, Ui.DIM, false), Ui.lp(this, 4));
-        Button newCode = Ui.button(this, "+ Создать свой макет", 0xFF24445B, Ui.WHITE);
-        root.addView(newCode, Ui.lp(this, 8));
-        newCode.setOnClickListener(v -> startActivity(new Intent(MainActivity.this, CodeWidgetActivity.class)));
-        String codeIds = Store.p(this).getString("code_ids", "");
-        if (!codeIds.isEmpty()) {
-            for (final String codeId : codeIds.split(",")) {
-                if (codeId.isEmpty()) continue;
-                LinearLayout codeRow = new LinearLayout(this);
-                codeRow.setOrientation(LinearLayout.HORIZONTAL);
-                codeRow.setGravity(Gravity.CENTER_VERTICAL);
-                codeRow.setBackgroundColor(Ui.CARD);
-                codeRow.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
-                String codeName = Store.p(this).getString("code_" + codeId + "_name", "Мой макет");
-                codeRow.addView(Ui.label(this, codeName, 14, Ui.WHITE, true), new LinearLayout.LayoutParams(0, -2, 1));
-                Button editCode = Ui.smallButton(this, "Открыть", 0xFF3A4C70, Ui.WHITE);
-                Button deleteCode = Ui.smallButton(this, "Удалить", 0xFF4A2B2B, Ui.WHITE);
-                codeRow.addView(editCode); codeRow.addView(deleteCode);
-                root.addView(codeRow, Ui.lp(this, 6));
-                editCode.setOnClickListener(v -> startActivity(new Intent(MainActivity.this, CodeWidgetActivity.class).putExtra("code_id", codeId)));
-                deleteCode.setOnClickListener(v -> new AlertDialog.Builder(MainActivity.this).setTitle("Удалить макет?")
-                    .setPositiveButton("Удалить", (d, w) -> {
-                        StringBuilder keep = new StringBuilder();
-                        for (String x : Store.p(MainActivity.this).getString("code_ids", "").split(",")) {
-                            if (x.isEmpty() || x.equals(codeId)) continue;
-                            if (keep.length() > 0) keep.append(','); keep.append(x);
-                        }
-                        Store.p(MainActivity.this).edit().putString("code_ids", keep.toString())
-                            .remove("code_" + codeId + "_name").remove("code_" + codeId + "_html").apply();
-                        buildUi();
-                    }).setNegativeButton("Отмена", null).show());
-            }
-        }
+        addPinButton(root, "Виджет «Свой (код)»", CustomWidget.class);
 
         // ---------- уже на рабочем столе ----------
         root.addView(Ui.label(this, "Виджеты на рабочем столе", 18, Ui.WHITE, true), Ui.lp(this, 28));
@@ -149,6 +164,7 @@ public class MainActivity extends Activity {
         addPlaced(root, am, GymWidget.class, "Зал", Store.TYPE_GYM);
         addPlaced(root, am, SchoolWidget.class, "Расписание", Store.TYPE_SCHOOL);
         addPlaced(root, am, LessonWidget.class, "Урок", Store.TYPE_SCHOOL);
+        addPlaced(root, am, CustomWidget.class, "Свой (код)", "custom");
         if (placedCount == 0) {
             root.addView(Ui.label(this, "Пока нет ни одного виджета.", 13, Ui.DIM, false), Ui.lp(this, 6));
         }
@@ -231,7 +247,8 @@ public class MainActivity extends Activity {
             LinearLayout info = new LinearLayout(this);
             info.setOrientation(LinearLayout.VERTICAL);
             info.addView(Ui.label(this, kind, 15, Ui.WHITE, true));
-            info.addView(Ui.label(this, "Расписание: " + Store.nameFor(this, id, type), 12, Ui.DIM, false));
+            info.addView(Ui.label(this, "custom".equals(type) ? "Шаблон: " + Store.templateNameFor(this, id)
+                    : "Расписание: " + Store.nameFor(this, id, type), 12, Ui.DIM, false));
             row.addView(info, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
 
             Button cfg = Ui.smallButton(this, "Настроить", 0xFF3A4C70, Ui.WHITE);
